@@ -101,9 +101,15 @@ object AdvancedTimerFabricCommands {
                 })
                 .then(literal("config").executes { _ ->
                     net.minecraft.client.Minecraft.getInstance().execute {
-                        net.minecraft.client.Minecraft.getInstance().setScreen(
+                        //? if >=26.2 {
+                        net.minecraft.client.Minecraft.getInstance().gui.setScreen(
                             AdvancedTimerConfigScreen.create(null)
                         )
+                        //?} else {
+                        /*net.minecraft.client.Minecraft.getInstance().setScreen(
+                            AdvancedTimerConfigScreen.create(null)
+                        )
+                        *///?}
                     }
                     Command.SINGLE_SUCCESS
                 })

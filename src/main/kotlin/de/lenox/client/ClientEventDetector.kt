@@ -41,12 +41,20 @@ object ClientEventDetector {
                              *///?}
                         }
 
-                        TimerEndAction.TITLE -> {
-                            mc.gui.setTitle(
+                        TimerEndAction.TITLE -> { //? if >=26.2 {
+                            mc.gui.hud.setTitle(
+                                net.minecraft.network.chat.Component.literal("Timer stopped!").withColor(0xff8579)
+                            )
+                            mc.gui.hud.setSubtitle(net.minecraft.network.chat.Component.empty())
+                            mc.gui.hud.setTimes(10, 70, 20)
+                            //?}
+                            //? if <26.2 {
+                            /*mc.gui.setTitle(
                                 net.minecraft.network.chat.Component.literal("Timer stopped!").withColor(0xff8579)
                             )
                             mc.gui.setSubtitle(net.minecraft.network.chat.Component.empty())
                             mc.gui.setTimes(10, 70, 20)
+                            *///?}
                         }
                     }
                 }

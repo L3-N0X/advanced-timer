@@ -3,12 +3,12 @@ import org.gradle.kotlin.dsl.getByType
 
 plugins {
     id("idea")
-    id("fabric-loom") version "1.16-SNAPSHOT" apply false
-    id("net.fabricmc.fabric-loom") version "1.16-SNAPSHOT" apply false
+    id("fabric-loom") version "1.17-SNAPSHOT" apply false
+    id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT" apply false
     id("net.neoforged.moddev") version "2.0.141" apply false
     id("maven-publish")
     id("me.modmuss50.mod-publish-plugin") version "1.1.0"
-    id("org.jetbrains.kotlin.jvm") version "2.3.20"
+    id("org.jetbrains.kotlin.jvm") version "2.4.0"
     id("com.google.devtools.ksp") version "2.3.6"
     id("dev.kikugie.fletching-table.fabric") version "0.1.0-alpha.23" apply false
     id("dev.kikugie.fletching-table.neoforge") version "0.1.0-alpha.23" apply false
@@ -89,6 +89,14 @@ val fabricVersions = when (mcVersion) {
         modmenu = "18.0.0-alpha.8"
     )
 
+    "26.2" -> FabricVersionSet(
+        loader = "0.19.3",
+        fabricApi = "0.152.1+26.2",
+        fabricKotlin = "1.13.12+kotlin.2.4.0",
+        yacl = "3.9.4+26.2",
+        modmenu = "20.0.0-beta.2"
+    )
+
     else -> error("No Fabric versions configured for $mcVersion")
 }
 
@@ -118,6 +126,15 @@ val neoforgeVersions = when (mcVersion) {
         neoforgeVersionRange = "[26.1,)",
         minecraftVersionRange = "[26.1,)",
         yaclVersionRange = "[3.9.2,)"
+    )
+
+    "26.2" -> NeoForgeVersionSet(
+        yacl = "3.9.4+26.2",
+        kotlinforforge = "6.2.0",
+        neoforgeVersion = "26.2.0.0-beta",
+        neoforgeVersionRange = "[26.2.0.0-beta,)",
+        minecraftVersionRange = "[26.2,)",
+        yaclVersionRange = "[3.9.4,)"
     )
 
     else -> error("No NeoForge versions configured for $mcVersion")
@@ -162,7 +179,36 @@ if (isFabric) {
     }
 }
 
+val patchedKff = configurations.create("patchedKff")
+
+val unzipKff = tasks.register<Copy>("unzipKff") {
+    val jarFile = provider { patchedKff.files.firstOrNull() }
+    dependsOn(patchedKff)
+    
+    from(provider { jarFile.get()?.let { zipTree(it) } ?: files() })
+    into(layout.buildDirectory.dir("tmp/unzipKff"))
+    
+    doLast {
+        val tomlFile = layout.buildDirectory.file("tmp/unzipKff/META-INF/neoforge.mods.toml").get().asFile
+        if (tomlFile.exists()) {
+            var content = tomlFile.readText()
+            content = content.replace("versionRange=\"[1.21.9,26.2)\"", "versionRange=\"[1.21.9,)\"")
+            tomlFile.writeText(content)
+        }
+    }
+}
+
+val patchKotlinForForge = tasks.register<Zip>("patchKotlinForForge") {
+    dependsOn(unzipKff)
+    from(layout.buildDirectory.dir("tmp/unzipKff"))
+    archiveFileName.set("kffmod-neoforge-patched.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+}
+
 dependencies {
+    if (isNeoForge && mcVersion == "26.2") {
+        "patchedKff"("thedarkcolour:kffmod-neoforge:${neoforgeVersions.kotlinforforge}")
+    }
     if (isFabric) {
         add("minecraft", "com.mojang:minecraft:$mcVersion")
 
@@ -183,13 +229,21 @@ dependencies {
         }
     } else if (isNeoForge) {
         "implementation"("dev.isxander:yet-another-config-lib:${neoforgeVersions.yacl}-neoforge")
-        "implementation"("thedarkcolour:kotlinforforge-neoforge:${neoforgeVersions.kotlinforforge}")
+        if (mcVersion == "26.2") {
+            val kff = dependencies.create("thedarkcolour:kotlinforforge-neoforge:${neoforgeVersions.kotlinforforge}") as ModuleDependency
+            kff.exclude(mapOf("group" to "thedarkcolour", "module" to "kffmod-neoforge"))
+            "implementation"(kff)
+            "implementation"(files(patchKotlinForForge.map { it.archiveFile.get() }))
+        } else {
+            "implementation"("thedarkcolour:kotlinforforge-neoforge:${neoforgeVersions.kotlinforforge}")
+        }
     }
 }
 
 val minecraftDependency = when {
     mcVersion == "1.21.11" -> ">=1.21.11 <1.22"
     mcVersion.startsWith("26.1") -> ">=26.1 <26.2"
+    mcVersion.startsWith("26.2") -> ">=26.2 <26.3"
     else -> error("No minecraft dependency range configured for $mcVersion")
 }
 
@@ -207,7 +261,7 @@ tasks.withType<ProcessResources>().configureEach {
             )
         }
     } else if (isNeoForge) {
-        inputs.property("neoforge_version_range", neoforgeVersions.neoforgeVersion)
+        inputs.property("neoforge_version_range", neoforgeVersions.neoforgeVersionRange)
         inputs.property("minecraft_version_range", neoforgeVersions.minecraftVersionRange)
         inputs.property("yacl_version_range", neoforgeVersions.yaclVersionRange)
         inputs.property("kotlinforforge_version", neoforgeVersions.kotlinforforge)
@@ -223,23 +277,23 @@ tasks.withType<ProcessResources>().configureEach {
     }
 }
 
-val javaVersion = when (mcVersion) {
-    "1.21.11" -> JavaVersion.VERSION_21
-    "26.1.2" -> JavaVersion.VERSION_25
+val javaVersion = when {
+    mcVersion == "1.21.11" -> JavaVersion.VERSION_21
+    mcVersion.startsWith("26.") -> JavaVersion.VERSION_25
     else -> error("No Java version configured for $mcVersion")
 }
 
-val kotlinJvmTarget = when (mcVersion) {
-    "1.21.11" -> org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
-    "26.1.2" -> org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
+val kotlinJvmTarget = when {
+    mcVersion == "1.21.11" -> org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    mcVersion.startsWith("26.") -> org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
     else -> error("No Kotlin JVM target configured for $mcVersion")
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(
-        when (mcVersion) {
-            "1.21.11" -> 21
-            "26.1.2" -> 25
+        when {
+            mcVersion == "1.21.11" -> 21
+            mcVersion.startsWith("26.") -> 25
             else -> error("No Java release configured for $mcVersion")
         }
     )
