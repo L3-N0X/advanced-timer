@@ -1,5 +1,5 @@
 //? if fabric {
-/*package de.lenox.client
+package de.lenox.client
 
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -169,4 +169,4 @@ object AdvancedTimerFabricCommands {
         return Command.SINGLE_SUCCESS
     }
 }
-*///?}
+//?}
