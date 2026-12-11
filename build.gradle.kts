@@ -3,12 +3,12 @@ import org.gradle.kotlin.dsl.getByType
 
 plugins {
     id("idea")
-    id("fabric-loom") version "1.17-SNAPSHOT" apply false
-    id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT" apply false
-    id("net.neoforged.moddev") version "2.0.141" apply false
+    id("fabric-loom") version "1.19-SNAPSHOT" apply false
+    id("net.fabricmc.fabric-loom") version "1.19-SNAPSHOT" apply false
+    id("net.neoforged.moddev") version "2.0.147" apply false
     id("maven-publish")
     id("me.modmuss50.mod-publish-plugin") version "1.1.0"
-    id("org.jetbrains.kotlin.jvm") version "2.4.0"
+    id("org.jetbrains.kotlin.jvm") version "2.4.20"
     id("com.google.devtools.ksp") version "2.3.6"
     id("dev.kikugie.fletching-table.fabric") version "0.1.0-alpha.23" apply false
     id("dev.kikugie.fletching-table.neoforge") version "0.1.0-alpha.23" apply false
@@ -27,15 +27,20 @@ val isFabric = project.name.endsWith("-fabric")
 val isNeoForge = project.name.endsWith("-neoforge")
 val mcVersion = stonecutter.current.version  // This one is fine, version is global state
 
-println("[${project.rootDir}] ${project.version} - Minecraft Version is $mcVersion")
+val loader = when {
+    isFabric -> "fabric"
+    isNeoForge -> "neoforge"
+    else -> error("Unknown loader for project ${project.name}")
+}
+
+println("[${project.rootDir}] ${project.version} - Minecraft Version is $mcVersion ($loader)")
 
 stonecutter {
-    val loader = when {
-        project.name.endsWith("-fabric") -> "fabric"
-        project.name.endsWith("-neoforge") -> "neoforge"
-        else -> error("Unknown loader for project ${project.name}")
-    }
     constants.match(loader, "fabric", "neoforge")
+}
+
+base {
+    archivesName.set("${rootProject.name}-$mcVersion-$loader")
 }
 
 sourceSets {
@@ -74,27 +79,44 @@ data class FabricVersionSet(
 
 val fabricVersions = when (mcVersion) {
     "1.21.11" -> FabricVersionSet(
-        loader = "0.18.6",
+        loader = "0.19.5",
         fabricApi = "0.141.3+1.21.11",
-        fabricKotlin = "1.13.5+kotlin.2.2.10",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
         yacl = "3.8.1+1.21.11",
         modmenu = "17.0.0"
     )
 
     "26.1.2" -> FabricVersionSet(
-        loader = "0.18.6",
+        loader = "0.19.5",
         fabricApi = "0.146.1+26.1.2",
-        fabricKotlin = "1.13.10+kotlin.2.3.20",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
         yacl = "3.9.3+26.1",
         modmenu = "18.0.0-alpha.8"
     )
 
     "26.2" -> FabricVersionSet(
-        loader = "0.19.3",
+        loader = "0.19.5",
         fabricApi = "0.152.1+26.2",
-        fabricKotlin = "1.13.12+kotlin.2.4.0",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
         yacl = "3.9.4+26.2",
         modmenu = "20.0.0-beta.2"
+    )
+
+    "26.3" -> FabricVersionSet(
+        loader = "0.19.5",
+        fabricApi = "0.169.0+26.3",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
+        yacl = "3.9.12+26.3",
+        modmenu = "21.0.3"
+    )
+
+    // Fabric API for 26.4 requires Fabric Loader >=0.20.0.
+    "26.4" -> FabricVersionSet(
+        loader = "0.20.1",
+        fabricApi = "0.169.3+26.4",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
+        yacl = "3.9.12+26.4",
+        modmenu = "22.0.0-rc.1"
     )
 
     else -> error("No Fabric versions configured for $mcVersion")
@@ -130,11 +152,30 @@ val neoforgeVersions = when (mcVersion) {
 
     "26.2" -> NeoForgeVersionSet(
         yacl = "3.9.4+26.2",
-        kotlinforforge = "6.2.0",
-        neoforgeVersion = "26.2.0.0-beta",
-        neoforgeVersionRange = "[26.2.0.0-beta,)",
+        kotlinforforge = "6.4.0",
+        neoforgeVersion = "26.2.0.90",
+        neoforgeVersionRange = "[26.2,)",
         minecraftVersionRange = "[26.2,)",
         yaclVersionRange = "[3.9.4,)"
+    )
+
+    "26.3" -> NeoForgeVersionSet(
+        yacl = "3.9.12+26.3",
+        kotlinforforge = "6.6.0",
+        neoforgeVersion = "26.3.0.119",
+        neoforgeVersionRange = "[26.3.0.119,)",
+        minecraftVersionRange = "[26.3,)",
+        yaclVersionRange = "[3.9.12,)"
+    )
+
+    // NeoForge 26.4 is beta-only so far.
+    "26.4" -> NeoForgeVersionSet(
+        yacl = "3.9.12+26.4",
+        kotlinforforge = "6.6.0",
+        neoforgeVersion = "26.4.0.9-beta",
+        neoforgeVersionRange = "[26.4.0.9-beta,)",
+        minecraftVersionRange = "[26.4,)",
+        yaclVersionRange = "[3.9.12,)"
     )
 
     else -> error("No NeoForge versions configured for $mcVersion")
@@ -179,6 +220,15 @@ if (isFabric) {
     }
 }
 
+// Kotlin for Forge caps its supported Minecraft range; for versions newer than the
+// latest KFF release we repackage kffmod with the upper bound removed. This only fixes the
+// dev environment - players still run the real KFF, which refuses to load on these versions,
+// so publishing is skipped for them (see `publishMods` below).
+// KFF 6.6.0 covers [1.21.9,26.5), so no version needs this right now - add one here when
+// a new Minecraft version outruns KFF.
+val kffPatchedVersions = setOf<String>()
+val kffNeedsPatch = isNeoForge && mcVersion in kffPatchedVersions
+
 val patchedKff = configurations.create("patchedKff")
 
 val unzipKff = tasks.register<Copy>("unzipKff") {
@@ -192,7 +242,7 @@ val unzipKff = tasks.register<Copy>("unzipKff") {
         val tomlFile = layout.buildDirectory.file("tmp/unzipKff/META-INF/neoforge.mods.toml").get().asFile
         if (tomlFile.exists()) {
             var content = tomlFile.readText()
-            content = content.replace("versionRange=\"[1.21.9,26.2)\"", "versionRange=\"[1.21.9,)\"")
+            content = content.replace(Regex("""versionRange="\[1\.21\.9,[^)\]]*\)""""), "versionRange=\"[1.21.9,)\"")
             tomlFile.writeText(content)
         }
     }
@@ -206,7 +256,7 @@ val patchKotlinForForge = tasks.register<Zip>("patchKotlinForForge") {
 }
 
 dependencies {
-    if (isNeoForge && mcVersion == "26.2") {
+    if (kffNeedsPatch) {
         "patchedKff"("thedarkcolour:kffmod-neoforge:${neoforgeVersions.kotlinforforge}")
     }
     if (isFabric) {
@@ -229,7 +279,7 @@ dependencies {
         }
     } else if (isNeoForge) {
         "implementation"("dev.isxander:yet-another-config-lib:${neoforgeVersions.yacl}-neoforge")
-        if (mcVersion == "26.2") {
+        if (kffNeedsPatch) {
             val kff = dependencies.create("thedarkcolour:kotlinforforge-neoforge:${neoforgeVersions.kotlinforforge}") as ModuleDependency
             kff.exclude(mapOf("group" to "thedarkcolour", "module" to "kffmod-neoforge"))
             "implementation"(kff)
@@ -244,6 +294,8 @@ val minecraftDependency = when {
     mcVersion == "1.21.11" -> ">=1.21.11 <1.22"
     mcVersion.startsWith("26.1") -> ">=26.1 <26.2"
     mcVersion.startsWith("26.2") -> ">=26.2 <26.3"
+    mcVersion.startsWith("26.3") -> ">=26.3 <26.4"
+    mcVersion.startsWith("26.4") -> ">=26.4 <26.5"
     else -> error("No minecraft dependency range configured for $mcVersion")
 }
 
@@ -320,6 +372,9 @@ tasks.named<Jar>("jar").configure {
 }
 
 publishMods {
+    // `DRY_RUN=1 ./gradlew publishMods` builds and validates everything without uploading
+    dryRun.set(providers.environmentVariable("DRY_RUN").isPresent)
+
     // 1. Set the release file based on the active loader
     if (isFabric) {
         if (mcVersion == "1.21.11") {
@@ -344,9 +399,12 @@ publishMods {
     // Set release type (STABLE, BETA, or ALPHA)
     type.set(me.modmuss50.mpp.ReleaseType.STABLE)
 
+    displayName.set("mc$mcVersion-$modVersion-$loader")
+
     // 3. Modrinth Configuration
     val modrinthToken = providers.environmentVariable("MODRINTH_TOKEN")
-    if (modrinthToken.isPresent) {
+    // While KFF needs patching, the jar can't load in a real NeoForge install - don't upload it.
+    if (modrinthToken.isPresent && !kffNeedsPatch) {
         modrinth {
             accessToken.set(modrinthToken)
             projectId.set("Lgo2vvWd") // Replace with your actual project ID
@@ -354,18 +412,17 @@ publishMods {
 
             // Adapt dependencies based on the loader
             if (isFabric) {
-                requires("fabric-api")
-                requires("yacl")
+                requires("fabric-api", "fabric-language-kotlin", "yacl")
                 optional("modmenu")
             } else if (isNeoForge) {
-                requires("yacl")
+                requires("kotlin-for-forge", "yacl")
             }
         }
     }
 
     // 4. CurseForge Configuration (Optional, if you also want to publish there)
     val curseforgeToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-    if (curseforgeToken.isPresent) {
+    if (curseforgeToken.isPresent && !kffNeedsPatch) {
         curseforge {
             accessToken.set(curseforgeToken)
             projectId.set("YOUR_CURSEFORGE_ID_HERE")

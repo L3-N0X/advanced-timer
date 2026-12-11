@@ -14,7 +14,7 @@ pluginManagement {
 	}
 
  plugins {
-		id("net.neoforged.moddev") version "2.0.141"
+		id("net.neoforged.moddev") version "2.0.147"
 	}
 }
 
@@ -32,5 +32,9 @@ stonecutter {
 		version("26.1.2-neoforge", "26.1.2")
 		version("26.2-fabric", "26.2")
 		version("26.2-neoforge", "26.2")
+		version("26.3-fabric", "26.3")
+		version("26.3-neoforge", "26.3")
+		version("26.4-fabric", "26.4")
+		version("26.4-neoforge", "26.4")
 	}
 }
