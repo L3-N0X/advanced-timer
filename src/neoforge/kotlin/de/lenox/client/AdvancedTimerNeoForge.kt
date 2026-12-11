@@ -6,16 +6,13 @@ import com.mojang.brigadier.context.CommandContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.fml.common.Mod
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent
 import net.neoforged.neoforge.client.event.ClientTickEvent
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers
 import net.neoforged.fml.ModContainer
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory
 
@@ -25,16 +22,6 @@ class AdvancedTimerNeoForge(container: ModContainer) {
         container.registerExtensionPoint(IConfigScreenFactory::class.java, IConfigScreenFactory { _, parent ->
             AdvancedTimerConfigScreen.create(parent)
         })
-    }
-}
-
-@EventBusSubscriber(modid = "advanced_timer", value = [Dist.CLIENT])
-object AdvancedTimerNeoForgeModEvents {
-    @SubscribeEvent
-    fun onRegisterGuiLayers(event: RegisterGuiLayersEvent) {
-        event.registerAbove(VanillaGuiLayers.OVERLAY_MESSAGE, Identifier.fromNamespaceAndPath("advanced_timer", "timer_hud")) { graphics, _ ->
-            TimerHudRenderer.render(graphics)
-        }
     }
 }
 

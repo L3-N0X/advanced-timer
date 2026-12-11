@@ -4,14 +4,10 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
-import net.minecraft.resources.Identifier
 
 class AdvancedTimerClient : ClientModInitializer {
     override fun onInitializeClient() {
-        HudElementRegistry.addLast(
-            Identifier.fromNamespaceAndPath("advanced_timer", "timer_hud")
-        ) { graphics, _ -> TimerHudRenderer.render(graphics) }
+        FabricTimerHud.register()
 
         ClientPlayConnectionEvents.JOIN.register { _, _, _ ->
             TimerManager.load()
