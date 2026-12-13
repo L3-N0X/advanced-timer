@@ -56,7 +56,6 @@ object AdvancedTimerFabricCommands {
                 .then(literal("restart").executes { context ->
                     TimerManager.reset()
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     if (GlobalConfigManager.config.showCommandFeedback) {
                         context.source.sendFeedback(Component.literal("Timer restarted").withColor(0xd5deee))
                     }
@@ -64,7 +63,6 @@ object AdvancedTimerFabricCommands {
                 })
                 .then(literal("start").executes { context ->
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     if (GlobalConfigManager.config.showCommandFeedback) {
                         context.source.sendFeedback(Component.literal("Timer started").withColor(0xd5deee))
                     }
@@ -79,21 +77,20 @@ object AdvancedTimerFabricCommands {
                 })
                 .then(literal("continue").executes { context ->
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     if (GlobalConfigManager.config.showCommandFeedback) {
                         context.source.sendFeedback(Component.literal("Timer continued").withColor(0xd5deee))
                     }
                     Command.SINGLE_SUCCESS
                 })
                 .then(literal("hide").executes { context ->
-                    TimerHudRenderer.isVisible = false
+                    TimerManager.hide()
                     if (GlobalConfigManager.config.showCommandFeedback) {
                         context.source.sendFeedback(Component.literal("Timer hidden").withColor(0xd5deee))
                     }
                     Command.SINGLE_SUCCESS
                 })
                 .then(literal("show").executes { context ->
-                    TimerHudRenderer.isVisible = true
+                    TimerManager.show()
                     if (GlobalConfigManager.config.showCommandFeedback) {
                         context.source.sendFeedback(Component.literal("Timer shown").withColor(0xd5deee))
                     }

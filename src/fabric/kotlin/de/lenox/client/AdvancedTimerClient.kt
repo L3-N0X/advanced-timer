@@ -12,9 +12,7 @@ class AdvancedTimerClient : ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register { _, _, _ ->
             TimerManager.load()
             ClientEventDetector.reset()
-            if (TimerManager.isRunning || TimerManager.currentTimeMs > 0) {
-                TimerHudRenderer.isVisible = true
-            }
+            TimerHudRenderer.isVisible = TimerManager.shouldBeVisible()
         }
 
         ClientTickEvents.END_CLIENT_TICK.register { client ->
@@ -26,6 +24,7 @@ class AdvancedTimerClient : ClientModInitializer {
                 TimerManager.pause()
             }
             TimerManager.save()
+            TimerHudRenderer.isVisible = false
         }
 
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->

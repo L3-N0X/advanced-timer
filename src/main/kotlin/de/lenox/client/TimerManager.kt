@@ -25,11 +25,36 @@ object TimerManager {
         }
 
     fun start() {
+        var changed = false
         if (!currentData.isRunning) {
             currentData.isRunning = true
             currentData.lastStartTimeMs = System.currentTimeMillis()
+            changed = true
+        }
+        if (currentData.isVisible != true) {
+            currentData.isVisible = true
+            changed = true
+        }
+        TimerHudRenderer.isVisible = true
+        if (changed) {
             save()
         }
+    }
+
+    private fun setVisible(visible: Boolean) {
+        if (currentData.isVisible != visible) {
+            currentData.isVisible = visible
+            save()
+        }
+        TimerHudRenderer.isVisible = visible
+    }
+
+    fun show() = setVisible(true)
+
+    fun hide() = setVisible(false)
+
+    fun shouldBeVisible(): Boolean {
+        return currentData.isVisible ?: (isRunning || currentTimeMs > 0)
     }
 
     fun pause() {
@@ -96,7 +121,11 @@ object TimerManager {
     }
 
     fun load() {
-        val file = getSaveFile() ?: return
+        val file = getSaveFile()
+        if (file == null) {
+            currentData = TimerData()
+            return
+        }
         if (file.exists()) {
             try {
                 currentData = gson.fromJson(file.readText(), TimerData::class.java) ?: TimerData()
