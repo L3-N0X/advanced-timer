@@ -36,6 +36,7 @@ object AdvancedTimerNeoForgeEvents {
             "§e/timer continue§f: Continues the timer\n" +
             "§e/timer help§f: Shows this help message\n" +
             "§e/timer hide§f: Hides the timer\n" +
+            "§e/timer show§f: Shows the hidden timer\n" +
             "§e/timer time <add|subtract|set> <sec> [min] [hr] [day]§f: Modifies time"
         source.sendSystemMessage(Component.literal(helpText))
     }
@@ -68,9 +69,7 @@ object AdvancedTimerNeoForgeEvents {
     fun onClientLogin(event: ClientPlayerNetworkEvent.LoggingIn) {
         TimerManager.load()
         ClientEventDetector.reset()
-        if (TimerManager.isRunning || TimerManager.currentTimeMs > 0) {
-            TimerHudRenderer.isVisible = true
-        }
+        TimerHudRenderer.isVisible = TimerManager.shouldBeVisible()
     }
 
     @SubscribeEvent
@@ -84,6 +83,7 @@ object AdvancedTimerNeoForgeEvents {
             TimerManager.pause()
         }
         TimerManager.save()
+        TimerHudRenderer.isVisible = false
     }
 
     @SubscribeEvent
@@ -119,13 +119,11 @@ object AdvancedTimerNeoForgeEvents {
                 .then(Commands.literal("restart").executes { context ->
                     TimerManager.reset()
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     context.source.sendSystemMessage(Component.literal("Timer restarted"))
                     Command.SINGLE_SUCCESS
                 })
                 .then(Commands.literal("start").executes { context ->
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     context.source.sendSystemMessage(Component.literal("Timer started"))
                     Command.SINGLE_SUCCESS
                 })
@@ -136,13 +134,17 @@ object AdvancedTimerNeoForgeEvents {
                 })
                 .then(Commands.literal("continue").executes { context ->
                     TimerManager.start()
-                    TimerHudRenderer.isVisible = true
                     context.source.sendSystemMessage(Component.literal("Timer continued"))
                     Command.SINGLE_SUCCESS
                 })
                 .then(Commands.literal("hide").executes { context ->
-                    TimerHudRenderer.isVisible = false
+                    TimerManager.hide()
                     context.source.sendSystemMessage(Component.literal("Timer hidden"))
+                    Command.SINGLE_SUCCESS
+                })
+                .then(Commands.literal("show").executes { context ->
+                    TimerManager.show()
+                    context.source.sendSystemMessage(Component.literal("Timer shown"))
                     Command.SINGLE_SUCCESS
                 })
                 .then(timeCommand)

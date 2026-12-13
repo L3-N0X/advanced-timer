@@ -7,7 +7,8 @@ data class TimerData(
     var direction: TimerDirection = TimerDirection.UP,
     var countdownHours: Int = 0,
     var countdownMinutes: Int = 0,
-    var countdownSeconds: Int = 0
+    var countdownSeconds: Int = 0,
+    var isVisible: Boolean? = null
 ) {
     val countdownStartTimeMs: Long
         get() = (countdownHours * 3600000L) + (countdownMinutes * 60000L) + (countdownSeconds * 1000L)
