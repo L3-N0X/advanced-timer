@@ -119,6 +119,15 @@ val fabricVersions = when (mcVersion) {
         modmenu = "22.0.0-rc.1"
     )
 
+    // YACL has no 26.4.1 build; its 26.4 build declares minecraft ~26.4 and works here.
+    "26.4.1" -> FabricVersionSet(
+        loader = "0.20.1",
+        fabricApi = "0.170.0+26.4.1",
+        fabricKotlin = "1.14.1+kotlin.2.4.20",
+        yacl = "3.9.12+26.4",
+        modmenu = "22.0.0-rc.3"
+    )
+
     else -> error("No Fabric versions configured for $mcVersion")
 }
 
@@ -175,6 +184,16 @@ val neoforgeVersions = when (mcVersion) {
         neoforgeVersion = "26.4.0.9-beta",
         neoforgeVersionRange = "[26.4.0.9-beta,)",
         minecraftVersionRange = "[26.4,)",
+        yaclVersionRange = "[3.9.12,)"
+    )
+
+    // YACL's 26.4 NeoForge build declares minecraft [26.4,26.5), so it covers 26.4.1.
+    "26.4.1" -> NeoForgeVersionSet(
+        yacl = "3.9.12+26.4",
+        kotlinforforge = "6.6.0",
+        neoforgeVersion = "26.4.1.3-beta",
+        neoforgeVersionRange = "[26.4.1.3-beta,)",
+        minecraftVersionRange = "[26.4.1,)",
         yaclVersionRange = "[3.9.12,)"
     )
 
@@ -295,6 +314,7 @@ val minecraftDependency = when {
     mcVersion.startsWith("26.1") -> ">=26.1 <26.2"
     mcVersion.startsWith("26.2") -> ">=26.2 <26.3"
     mcVersion.startsWith("26.3") -> ">=26.3 <26.4"
+    mcVersion == "26.4.1" -> ">=26.4.1 <26.5"
     mcVersion.startsWith("26.4") -> ">=26.4 <26.5"
     else -> error("No minecraft dependency range configured for $mcVersion")
 }
@@ -401,10 +421,16 @@ publishMods {
 
     displayName.set("mc$mcVersion-$modVersion-$loader")
 
+    // Optional comma-separated allow-list of Minecraft versions to publish, e.g.
+    // `PUBLISH_MC_VERSIONS=26.2,26.3 ./gradlew publishMods`. Unset or blank publishes every version.
+    val publishFilter = providers.environmentVariable("PUBLISH_MC_VERSIONS").orNull
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+    // While KFF needs patching, the jar can't load in a real NeoForge install - don't upload it.
+    val shouldPublish = !kffNeedsPatch && (publishFilter.isEmpty() || mcVersion in publishFilter)
+
     // 3. Modrinth Configuration
     val modrinthToken = providers.environmentVariable("MODRINTH_TOKEN")
-    // While KFF needs patching, the jar can't load in a real NeoForge install - don't upload it.
-    if (modrinthToken.isPresent && !kffNeedsPatch) {
+    if (modrinthToken.isPresent && shouldPublish) {
         modrinth {
             accessToken.set(modrinthToken)
             projectId.set("Lgo2vvWd") // Replace with your actual project ID
@@ -422,7 +448,7 @@ publishMods {
 
     // 4. CurseForge Configuration (Optional, if you also want to publish there)
     val curseforgeToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-    if (curseforgeToken.isPresent && !kffNeedsPatch) {
+    if (curseforgeToken.isPresent && shouldPublish) {
         curseforge {
             accessToken.set(curseforgeToken)
             projectId.set("YOUR_CURSEFORGE_ID_HERE")
