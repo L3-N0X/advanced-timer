@@ -19,6 +19,11 @@ on:
           - stable
           - beta
           - alpha
+      minecraft_versions:
+        description: 'Comma-separated Minecraft versions to publish (empty = all)'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   publish:
@@ -30,6 +35,7 @@ jobs:
 #      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
       # Automatically determine release type: if manually triggered, use input. If tagged, assume stable.
       RELEASE_TYPE: ${{ github.event.inputs.release_type || 'stable' }}
+      PUBLISH_MC_VERSIONS: ${{ github.event.inputs.minecraft_versions || '' }}
 
     steps:
       - name: Checkout Repository
